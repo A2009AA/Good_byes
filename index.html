@@ -86,6 +86,12 @@ function offer(hash,label){
   catch(e){box.hidden=false;box.select();a.textContent='Press and hold the link to copy'}
  };
 }
+try{boards=JSON.parse(localStorage.getItem('goodbyes'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('goodbyes',JSON.stringify(boards))}catch(e){}};
+const today=()=>new Date().toLocaleDateString('en-CA');
+Object.entries(colors).forEach(([n,c],i)=>{
+ const r=document.createElement('input');
+ r.type='radio';r.name='c';r.value=c;r.checked=!i;r.style.setProperty('--c',c);r.ariaLabel=n;$('sw').append(r)});
 function render(){
  const b=friend?{name:data.n,date:data.d,notes:[]}:boards[cur],w=$('wall');w.textContent='';
  $('pick').replaceChildren(...boards.map((x,i)=>new Option(x.name+'’s board',i,false,i===cur)));

@@ -48,7 +48,7 @@ dialog input,dialog textarea{width:100%;margin:6px 0}
 <button id="add" class="main">Pin a note</button>
 <button id="share">Share my board</button>
 </div>
-<p><button id="send" class="main" hidden></button> <input id="link" readonly hidden aria-label="Link to copy"></p>
+<p><button id="shr" class="main" hidden>Share link</button> <button id="send" class="main" hidden></button> <input id="link" readonly hidden aria-label="Link to copy"></p>
 <div id="wall" aria-live="polite"></div>
 <p>Your board is saved in this browser. Open note links in this same browser.</p>
 </main>
@@ -79,6 +79,8 @@ const friend=kind==='b';
 function offer(hash,label){
  const a=$('send'),box=$('link'),url=location.href.split('#')[0]+'#'+hash;
  a.textContent=label;a.hidden=false;box.hidden=true;box.value=url;
+ const sh=$('shr');sh.hidden=!navigator.share;
+ sh.onclick=()=>navigator.share({title:'Goodbyes',url}).catch(()=>{});
  a.onclick=async()=>{
   try{await navigator.clipboard.writeText(url);a.textContent='Link copied'}
   catch(e){box.hidden=false;box.select();a.textContent='Press and hold the link to copy'}
@@ -126,18 +128,18 @@ $('newB').onclick=()=>{$('bName').value='';$('bDate').min=today();$('bDate').val
 $('bd').onclose=()=>{
  const name=$('bName').value.trim();
  if($('bd').returnValue!=='ok'||!name)return;
- cur=boards.push({id:newId(),name,date:$('bDate').value,notes:[]})-1;$('send').hidden=$('link').hidden=true;save();render()};
+ cur=boards.push({id:newId(),name,date:$('bDate').value,notes:[]})-1;$('shr').hidden=$('send').hidden=$('link').hidden=true;save();render()};
 $('add').onclick=()=>{$('msg').value='';$('nd').returnValue='';$('nd').showModal()};
 $('nd').onclose=()=>{
  const t=$('msg').value.trim(),f=$('from').value.trim();
  if($('nd').returnValue!=='ok'||!t||!f)return;
  const c=document.querySelector('[name=c]:checked').value;
  const no=100+Math.floor(Math.random()*900);
- offer('n.'+enc({k:newId(),no,i:data.i,t,f,c}),'Copy note link');
+ offer('n.'+enc({k:newId(),no,i:data.i,t,f,c}),'Copy link');
  $('info').textContent='You are “Surprise from '+no+'”. Copy the link and send it to '+data.n+'.';tone(880,.25,.15)};
-$('pick').onchange=e=>{cur=+e.target.value;$('send').hidden=$('link').hidden=true;render()};
+$('pick').onchange=e=>{cur=+e.target.value;$('shr').hidden=$('send').hidden=$('link').hidden=true;render()};
 $('share').onclick=()=>{const x=boards[cur];x.id=x.id||newId();save();
- offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Copy board link')};
+ offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Copy link')};
 let msg='';
 if(kind==='n'){
  const i=boards.findIndex(x=>x.id===data.i);

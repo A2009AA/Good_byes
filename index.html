@@ -49,6 +49,7 @@ dialog input,dialog textarea{width:100%;margin:6px 0}
 <button id="share">Share my board</button>
 </div>
 <p><button id="shr" class="main" hidden>Share link</button> <button id="send" class="main" hidden></button> <input id="link" readonly hidden aria-label="Link to copy"></p>
+<p><input id="paste" aria-label="Paste a note link" placeholder="Paste a friend’s note link here" style="width:min(100%,360px)" hidden></p>
 <div id="wall" aria-live="polite"></div>
 <p>Your board is saved in this browser. Open note links in this same browser.</p>
 </main>
@@ -102,7 +103,7 @@ function seen(){
 function render(){
  const b=friend?{name:data.n,date:data.d,notes:seen()}:boards[cur],w=$('wall');w.textContent='';
  $('pick').replaceChildren(...boards.map((x,i)=>new Option(x.name+'’s board',i,false,i===cur)));
- $('pick').hidden=friend||!b;$('newB').hidden=friend;$('share').hidden=friend||!b;$('add').hidden=!friend;
+ $('pick').hidden=friend||!b;$('newB').hidden=friend;$('share').hidden=friend||!b;$('add').hidden=!friend;$('paste').hidden=friend||!b;
  const open=!friend&&b&&today()>=b.date;
  $('info').textContent=friend?'Write a surprise note for '+b.name+'.':!b?'A farewell board for every student.':open?b.name+', your notes are open.':'Notes for '+b.name+' open on '+new Date(b.date+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})+'.';
  if(!b||!b.notes.length){const e=document.createElement('p');e.className='empty';e.textContent=friend?'Tap “Pin a note” to begin.':b?'Share your board to collect notes.':'Tap “New board” to start yours.';w.append(e);return}
@@ -157,12 +158,21 @@ $('pick').onchange=e=>{cur=+e.target.value;$('shr').hidden=$('send').hidden=$('l
 $('share').onclick=()=>{const x=boards[cur];x.id=x.id||newId();save();
  offer('b.'+enc({i:x.id,n:x.name,d:x.date,s:x.notes.map((n,k)=>[n.no||k+1,n.c])}),'Copy link')};
 let msg='';
-if(kind==='n'){
+function pin(data){
  const i=boards.findIndex(x=>x.id===data.i);
  if(i<0)msg='This note belongs to a board that isn’t in this browser. Open the link where you made your board.';
  else{cur=i;const x=boards[i];
   if(!x.notes.some(n=>n.k===data.k)){x.notes.push({k:data.k,no:Number(data.no)||0,t:String(data.t).slice(0,160),f:String(data.f).slice(0,30),c:Object.values(colors).includes(data.c)?data.c:'#ffe27a'});save()}
   msg='Surprise from '+(Number(data.no)||x.notes.findIndex(n=>n.k===data.k)+1)+' is pinned.'}
+ return msg;
+}
+$('paste').oninput=e=>{
+ const v=e.target.value.split('#n.')[1];if(!v)return;
+ try{const m=pin(dec(v.trim()));e.target.value='';render();$('info').textContent=m}
+ catch(x){$('info').textContent='That link is incomplete. Copy it again.'}
+};
+if(kind==='n'){
+ pin(data);
  history.replaceState(null,'',location.pathname);
 }
 render();

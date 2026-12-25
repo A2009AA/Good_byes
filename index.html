@@ -92,8 +92,15 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 Object.entries(colors).forEach(([n,c],i)=>{
  const r=document.createElement('input');
  r.type='radio';r.name='c';r.value=c;r.checked=!i;r.style.setProperty('--c',c);r.ariaLabel=n;$('sw').append(r)});
+let sent=[];
+try{sent=JSON.parse(localStorage.getItem('goodbyes-sent'))||[]}catch(e){}
+function seen(){
+ const list=(Array.isArray(data.s)?data.s:[]).map(([no,c])=>({no,c}));
+ sent.filter(x=>x.i===data.i&&!list.some(n=>n.no===x.no)).forEach(x=>list.push(x));
+ return list;
+}
 function render(){
- const b=friend?{name:data.n,date:data.d,notes:[]}:boards[cur],w=$('wall');w.textContent='';
+ const b=friend?{name:data.n,date:data.d,notes:seen()}:boards[cur],w=$('wall');w.textContent='';
  $('pick').replaceChildren(...boards.map((x,i)=>new Option(x.name+'’s board',i,false,i===cur)));
  $('pick').hidden=friend||!b;$('newB').hidden=friend;$('share').hidden=friend||!b;$('add').hidden=!friend;
  const open=!friend&&b&&today()>=b.date;
@@ -141,11 +148,14 @@ $('nd').onclose=()=>{
  if($('nd').returnValue!=='ok'||!t||!f)return;
  const c=document.querySelector('[name=c]:checked').value;
  const no=100+Math.floor(Math.random()*900);
+ sent.push({i:data.i,no,c});
+ try{localStorage.setItem('goodbyes-sent',JSON.stringify(sent))}catch(e){}
+ render();
  offer('n.'+enc({k:newId(),no,i:data.i,t,f,c}),'Copy link');
  $('info').textContent='You are “Surprise from '+no+'”. Copy the link and send it to '+data.n+'.';tone(880,.25,.15)};
 $('pick').onchange=e=>{cur=+e.target.value;$('shr').hidden=$('send').hidden=$('link').hidden=true;render()};
 $('share').onclick=()=>{const x=boards[cur];x.id=x.id||newId();save();
- offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Copy link')};
+ offer('b.'+enc({i:x.id,n:x.name,d:x.date,s:x.notes.map((n,k)=>[n.no||k+1,n.c])}),'Copy link')};
 let msg='';
 if(kind==='n'){
  const i=boards.findIndex(x=>x.id===data.i);

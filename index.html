@@ -48,7 +48,7 @@ dialog input,dialog textarea{width:100%;margin:6px 0}
 <button id="add" class="main">Pin a note</button>
 <button id="share">Share my board</button>
 </div>
-<p><a id="send" class="go" target="_blank" rel="noopener" hidden></a></p>
+<p><button id="send" class="main" hidden></button> <input id="link" readonly hidden aria-label="Link to copy"></p>
 <div id="wall" aria-live="polite"></div>
 <p>Your board is saved in this browser. Open note links in this same browser.</p>
 </main>
@@ -76,18 +76,14 @@ const newId=()=>Math.random().toString(36).slice(2,10);
 let kind='',data=null;
 try{const [k,v]=location.hash.slice(1).split('.');if(v){data=dec(v);kind=k}}catch(e){}
 const friend=kind==='b';
-function offer(hash,text,label){
- const a=$('send');a.textContent=label;a.hidden=false;
- a.href='https://wa.me/?text='+encodeURIComponent(text+' '+location.href.split('#')[0]+'#'+hash);
+function offer(hash,label){
+ const a=$('send'),box=$('link'),url=location.href.split('#')[0]+'#'+hash;
+ a.textContent=label;a.hidden=false;box.hidden=true;box.value=url;
+ a.onclick=async()=>{
+  try{await navigator.clipboard.writeText(url);a.textContent='Link copied'}
+  catch(e){box.hidden=false;box.select();a.textContent='Press and hold the link to copy'}
+ };
 }
-try{boards=JSON.parse(localStorage.getItem('goodbyes'))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem('goodbyes',JSON.stringify(boards))}catch(e){}};
-const today=()=>new Date().toLocaleDateString('en-CA');
-
-Object.entries(colors).forEach(([n,c],i)=>{
- const r=document.createElement('input');
- r.type='radio';r.name='c';r.value=c;r.checked=!i;r.style.setProperty('--c',c);r.ariaLabel=n;$('sw').append(r)});
-
 function render(){
  const b=friend?{name:data.n,date:data.d,notes:[]}:boards[cur],w=$('wall');w.textContent='';
  $('pick').replaceChildren(...boards.map((x,i)=>new Option(x.name+'’s board',i,false,i===cur)));
@@ -99,7 +95,8 @@ function render(){
   const d=document.createElement('div');
   d.className='note'+(open?'':' shut');
   d.style.background=n.c;d.style.setProperty('--r',(i*37%9-4)+'deg');d.style.animationDelay=i*.08+'s';
-  d.textContent=open?n.t+'\n\n— '+n.f:'A surprise from '+n.f;
+  const who=n.no||i+1;
+  d.textContent='Note '+(i+1)+'\n'+(open?n.t+'\n\n— '+n.f+' ('+who+')':'Surprise from '+who);
   w.append(d)});
 }
 
@@ -129,24 +126,25 @@ $('newB').onclick=()=>{$('bName').value='';$('bDate').min=today();$('bDate').val
 $('bd').onclose=()=>{
  const name=$('bName').value.trim();
  if($('bd').returnValue!=='ok'||!name)return;
- cur=boards.push({id:newId(),name,date:$('bDate').value,notes:[]})-1;$('send').hidden=true;save();render()};
+ cur=boards.push({id:newId(),name,date:$('bDate').value,notes:[]})-1;$('send').hidden=$('link').hidden=true;save();render()};
 $('add').onclick=()=>{$('msg').value='';$('nd').returnValue='';$('nd').showModal()};
 $('nd').onclose=()=>{
  const t=$('msg').value.trim(),f=$('from').value.trim();
  if($('nd').returnValue!=='ok'||!t||!f)return;
  const c=document.querySelector('[name=c]:checked').value;
- offer('n.'+enc({k:newId(),i:data.i,t,f,c}),'A farewell note for you. Tap to pin it:','Send note on WhatsApp');
- $('info').textContent='Now send your note to '+data.n+'.';tone(880,.25,.15)};
-$('pick').onchange=e=>{cur=+e.target.value;$('send').hidden=true;render()};
+ const no=100+Math.floor(Math.random()*900);
+ offer('n.'+enc({k:newId(),no,i:data.i,t,f,c}),'Copy note link');
+ $('info').textContent='You are “Surprise from '+no+'”. Copy the link and send it to '+data.n+'.';tone(880,.25,.15)};
+$('pick').onchange=e=>{cur=+e.target.value;$('send').hidden=$('link').hidden=true;render()};
 $('share').onclick=()=>{const x=boards[cur];x.id=x.id||newId();save();
- offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Write me a farewell note:','Send link on WhatsApp')};
+ offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Copy board link')};
 let msg='';
 if(kind==='n'){
  const i=boards.findIndex(x=>x.id===data.i);
  if(i<0)msg='This note belongs to a board that isn’t in this browser. Open the link where you made your board.';
  else{cur=i;const x=boards[i];
-  if(!x.notes.some(n=>n.k===data.k)){x.notes.push({k:data.k,t:String(data.t).slice(0,160),f:String(data.f).slice(0,30),c:Object.values(colors).includes(data.c)?data.c:'#ffe27a'});save()}
-  msg='Note from '+data.f+' is pinned.'}
+  if(!x.notes.some(n=>n.k===data.k)){x.notes.push({k:data.k,no:Number(data.no)||0,t:String(data.t).slice(0,160),f:String(data.f).slice(0,30),c:Object.values(colors).includes(data.c)?data.c:'#ffe27a'});save()}
+  msg='Surprise from '+(Number(data.no)||x.notes.findIndex(n=>n.k===data.k)+1)+' is pinned.'}
  history.replaceState(null,'',location.pathname);
 }
 render();

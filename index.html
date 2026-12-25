@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Goodbyes</title>
+<meta name="claude:search" content="A farewell chalkboard where each student has a board and friends pin sticky notes that unfold on a chosen date. This preview saves notes in the viewer's browser.">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--board:#1f4d42;--chalk:#f3f7ee;--wood:#a8713f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--board) radial-gradient(circle at 30% 20%,#ffffff14,transparent 60%);color:var(--chalk);font:16px Nunito,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+h1{font:700 clamp(3rem,13vw,5.5rem)/1 Caveat,cursive;margin:12px 0 4px;text-align:center;text-shadow:0 0 2px #fff8}
+p{text-align:center;margin:6px 0 16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+button,input,select,textarea{font:inherit;border-radius:10px;border:2px dashed #f3f7ee99;background:#0003;color:var(--chalk);padding:9px 14px}
+button{cursor:pointer;font-weight:700}
+button.main{background:#ffe27a;color:#2b2b2b;border:0}
+:focus-visible{outline:3px solid #8fd8ff}
+option{color:#000}
+#wall{border:12px solid var(--wood);border-radius:8px;min-height:360px;margin-top:16px;padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px;align-content:start;box-shadow:inset 0 0 40px #0007}
+.note{position:relative;min-height:140px;padding:22px 12px 10px;color:#222;border:0;border-radius:2px;font:500 1.35rem/1.15 Caveat,cursive;rotate:var(--r);box-shadow:3px 6px 10px #0006;animation:drop .7s cubic-bezier(.3,1.6,.5,1) both;overflow-wrap:anywhere;white-space:pre-wrap}
+.note::before{content:"";position:absolute;top:7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:#d8434e;box-shadow:1px 2px 2px #0008}
+.go{display:inline-block;background:#25d366;color:#08240f;font-weight:700;padding:10px 16px;border-radius:10px}
+[hidden]{display:none!important}
+.shut{display:grid;place-items:center;text-align:center}
+.empty{grid-column:1/-1;font:500 1.8rem Caveat,cursive;margin-top:100px}
+dialog{background:#173b33;color:var(--chalk);border:8px solid var(--wood);border-radius:12px;width:min(92vw,380px)}
+dialog::backdrop{background:#000a}
+dialog input,dialog textarea{width:100%;margin:6px 0}
+.sw{display:flex;gap:12px;margin:8px 0 14px}
+.sw input{appearance:none;width:36px;height:36px;margin:0;border:0;padding:0;border-radius:50%;background:var(--c)}
+.sw input:checked{outline:3px solid #fff;outline-offset:2px}
+.bit{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none;animation:fall 2.8s ease-in forwards}
+@keyframes drop{from{opacity:0;transform:translateY(-60px) rotate(12deg)}}
+@keyframes fall{to{transform:translateY(105vh) rotate(700deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.bit{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Goodbyes</h1>
+<p id="info"></p>
+<div class="bar">
+<select id="pick" aria-label="Choose a board"></select>
+<button id="newB">New board</button>
+<button id="add" class="main">Pin a note</button>
+<button id="share">Share my board</button>
+</div>
+<p><a id="send" class="go" target="_blank" rel="noopener" hidden></a></p>
+<div id="wall" aria-live="polite"></div>
+<p>Your board is saved in this browser. Open note links in this same browser.</p>
+</main>
+
+<dialog id="bd"><form method="dialog">
+<label>Your name<input id="bName" maxlength="30" required></label>
+<label>Notes open on<input id="bDate" type="date" required></label>
+<div class="bar"><button class="main" value="ok">Create board</button><button value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+
+<dialog id="nd"><form method="dialog">
+<label>Your message<textarea id="msg" rows="4" maxlength="160" required></textarea></label>
+<label>From<input id="from" maxlength="30" required></label>
+<div class="sw" id="sw"></div>
+<div class="bar"><button class="main" value="ok">Save note</button><button value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const colors={Yellow:'#ffe27a',Pink:'#ffb3c7',Blue:'#a9defa',Green:'#c5f0a4',Orange:'#ffc48a'};
+let boards=[],cur=0;
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const newId=()=>Math.random().toString(36).slice(2,10);
+let kind='',data=null;
+try{const [k,v]=location.hash.slice(1).split('.');if(v){data=dec(v);kind=k}}catch(e){}
+const friend=kind==='b';
+function offer(hash,text,label){
+ const a=$('send');a.textContent=label;a.hidden=false;
+ a.href='https://wa.me/?text='+encodeURIComponent(text+' '+location.href.split('#')[0]+'#'+hash);
+}
+try{boards=JSON.parse(localStorage.getItem('goodbyes'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('goodbyes',JSON.stringify(boards))}catch(e){}};
+const today=()=>new Date().toLocaleDateString('en-CA');
+
+Object.entries(colors).forEach(([n,c],i)=>{
+ const r=document.createElement('input');
+ r.type='radio';r.name='c';r.value=c;r.checked=!i;r.style.setProperty('--c',c);r.ariaLabel=n;$('sw').append(r)});
+
+function render(){
+ const b=friend?{name:data.n,date:data.d,notes:[]}:boards[cur],w=$('wall');w.textContent='';
+ $('pick').replaceChildren(...boards.map((x,i)=>new Option(x.name+'’s board',i,false,i===cur)));
+ $('pick').hidden=friend||!b;$('newB').hidden=friend;$('share').hidden=friend||!b;$('add').hidden=!friend;
+ const open=!friend&&b&&today()>=b.date;
+ $('info').textContent=friend?'Write a surprise note for '+b.name+'.':!b?'A farewell board for every student.':open?b.name+', your notes are open.':'Notes for '+b.name+' open on '+new Date(b.date+'T00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})+'.';
+ if(!b||!b.notes.length){const e=document.createElement('p');e.className='empty';e.textContent=friend?'Tap “Pin a note” to begin.':b?'Share your board to collect notes.':'Tap “New board” to start yours.';w.append(e);return}
+ b.notes.forEach((n,i)=>{
+  const d=document.createElement('div');
+  d.className='note'+(open?'':' shut');
+  d.style.background=n.c;d.style.setProperty('--r',(i*37%9-4)+'deg');d.style.animationDelay=i*.08+'s';
+  d.textContent=open?n.t+'\n\n— '+n.f:'A surprise from '+n.f;
+  w.append(d)});
+}
+
+let ac,step=0;
+function tone(f,len,vol){
+ ac=ac||new AudioContext();
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.type='triangle';o.frequency.value=f;
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
+}
+const tune=[262,330,392,523,220,262,330,440,175,220,262,349,196,247,294,392];
+try{ac=new AudioContext()}catch(e){}
+setInterval(()=>{if(ac&&ac.state==='running'&&!document.hidden)tone(tune[step++%tune.length],1.4,.08)},450);
+const wake=()=>{if(ac&&ac.state!=='running')ac.resume()};
+wake();
+['click','touchend','keydown'].forEach(e=>addEventListener(e,wake,true));
+
+function confetti(){
+ const c=Object.values(colors);
+ for(let i=0;i<80;i++){const s=document.createElement('i');s.className='bit';
+  s.style.cssText=`left:${Math.random()*100}vw;background:${c[i%5]};animation-delay:${Math.random()}s`;
+  document.body.append(s);setTimeout(()=>s.remove(),4000)}
+}
+
+$('newB').onclick=()=>{$('bName').value='';$('bDate').min=today();$('bDate').value='';$('bd').returnValue='';$('bd').showModal()};
+$('bd').onclose=()=>{
+ const name=$('bName').value.trim();
+ if($('bd').returnValue!=='ok'||!name)return;
+ cur=boards.push({id:newId(),name,date:$('bDate').value,notes:[]})-1;$('send').hidden=true;save();render()};
+$('add').onclick=()=>{$('msg').value='';$('nd').returnValue='';$('nd').showModal()};
+$('nd').onclose=()=>{
+ const t=$('msg').value.trim(),f=$('from').value.trim();
+ if($('nd').returnValue!=='ok'||!t||!f)return;
+ const c=document.querySelector('[name=c]:checked').value;
+ offer('n.'+enc({k:newId(),i:data.i,t,f,c}),'A farewell note for you. Tap to pin it:','Send note on WhatsApp');
+ $('info').textContent='Now send your note to '+data.n+'.';tone(880,.25,.15)};
+$('pick').onchange=e=>{cur=+e.target.value;$('send').hidden=true;render()};
+$('share').onclick=()=>{const x=boards[cur];x.id=x.id||newId();save();
+ offer('b.'+enc({i:x.id,n:x.name,d:x.date}),'Write me a farewell note:','Send link on WhatsApp')};
+let msg='';
+if(kind==='n'){
+ const i=boards.findIndex(x=>x.id===data.i);
+ if(i<0)msg='This note belongs to a board that isn’t in this browser. Open the link where you made your board.';
+ else{cur=i;const x=boards[i];
+  if(!x.notes.some(n=>n.k===data.k)){x.notes.push({k:data.k,t:String(data.t).slice(0,160),f:String(data.f).slice(0,30),c:Object.values(colors).includes(data.c)?data.c:'#ffe27a'});save()}
+  msg='Note from '+data.f+' is pinned.'}
+ history.replaceState(null,'',location.pathname);
+}
+render();
+if(msg)$('info').textContent=msg;
+addEventListener('hashchange',()=>location.reload());
+if(!friend&&boards[cur]&&boards[cur].notes.length&&today()>=boards[cur].date)confetti();
+</script>
+</body>
+</html>
